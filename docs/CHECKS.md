@@ -84,10 +84,11 @@ must learn they exist. Files under `vendor/`, `node_modules/`, `testdata/` or
 `third_party/` are exempt from this rule (wider than the personal-data scan, which
 skips only `vendor/` and `node_modules/`). These findings are `index-link`.
 
-`repo-standards index` repairs them: it appends one row per unindexed
-document to docs/INDEX.md, or generates the whole index when the file is
-missing. Existing rows are never rewritten or reordered; `--dry-run` reports
-what would be appended.
+`repo-standards index` adds missing rows to the first two-column table in
+docs/INDEX.md whose first column is Document or Link. It preserves the
+existing rows, any text below the table, the line ending and whether the
+file ends in a newline. If no such table exists, it adds one at the end.
+A missing index is generated in full. Use `--dry-run` to preview the additions.
 
 ### Dead links: `index-dead-link`
 

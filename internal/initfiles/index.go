@@ -93,7 +93,8 @@ func UpdateIndex(opts IndexOptions) (res IndexResult, err error) {
 		}
 		return res, nil
 	}
-	unindexed := check.UnindexedTargets(string(data), files)
+	md := string(data)
+	unindexed := check.UnindexedTargets(md, files)
 	if len(unindexed) == 0 {
 		res.Lines = append(res.Lines, indexFile+" is complete")
 		return res, nil
@@ -104,20 +105,10 @@ func UpdateIndex(opts IndexOptions) (res IndexResult, err error) {
 		}
 		return res, nil
 	}
-	// Append mode only: a row lands after the last table row; when the file
-	// does not end inside a table the appended block carries its own header.
 	if err := checkPath(resolvedRoot, indexFile); err != nil {
 		return res, err
 	}
 	var b strings.Builder
-	if !strings.HasSuffix(string(data), "\n") {
-		b.WriteString("\n")
-	}
-	trimmed := strings.TrimRight(string(data), "\n")
-	lastLine := trimmed[strings.LastIndex(trimmed, "\n")+1:]
-	if !strings.HasPrefix(lastLine, "|") {
-		b.WriteString("\n" + indexTableHead)
-	}
 	for _, t := range unindexed {
 		desc := firstHeading(resolvedRoot, t.Path, nil)
 		if desc == "" {
@@ -125,11 +116,14 @@ func UpdateIndex(opts IndexOptions) (res IndexResult, err error) {
 		}
 		b.WriteString(indexRow(t, desc))
 	}
-	fh, err := os.OpenFile(p, os.O_WRONLY|os.O_APPEND, 0o644)
+	at, rows := indexInsertion(md, b.String())
+	fh, err := os.OpenFile(p, os.O_WRONLY, 0)
 	if err != nil {
 		return res, err
 	}
-	if _, err := fh.WriteString(b.String()); err != nil {
+	// Leave the prefix in place and move any text following the table
+	// along with the insertion. The file always grows.
+	if _, err := fh.WriteAt([]byte(rows+md[at:]), int64(at)); err != nil {
 		fh.Close()
 		return res, err
 	}
@@ -140,6 +134,27 @@ func UpdateIndex(opts IndexOptions) (res IndexResult, err error) {
 		res.Lines = append(res.Lines, "indexed "+t.Path)
 	}
 	return res, nil
+}
+
+// indexInsertion formats the new rows with the first line's ending. If the
+// file has no final newline, put the separator before the rows instead.
+func indexInsertion(md, rows string) (int, string) {
+	eol := "\n"
+	if first, _, ok := strings.Cut(md, "\n"); ok && strings.HasSuffix(first, "\r") {
+		eol = "\r\n"
+	}
+	at := check.IndexTableEnd(md)
+	if at < 0 {
+		at = len(md)
+		rows = indexTableHead + rows
+		if md != "" && !strings.HasSuffix(md, eol+eol) {
+			rows = "\n" + rows
+		}
+	}
+	if at > 0 && md[at-1] != '\n' {
+		rows = "\n" + strings.TrimSuffix(rows, "\n")
+	}
+	return at, strings.ReplaceAll(rows, "\n", eol)
 }
 
 // label is the link text for a row: the path relative to the repository root,
