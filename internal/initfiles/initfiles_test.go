@@ -512,6 +512,8 @@ func TestUpdateIndexPreservesTableAndLineEndings(t *testing.T) {
 	const example = "~~~\n" + indexTableHead + "~~~\n"
 	const unrelated = "| Date | Event |\n|---|---|\n"
 	const hidden = "<!--\n" + indexTableHead + "-->\n\n"
+	const indented = "    Link | Notes\n    --- | ---\n\n"
+	const lead = "   Link | Notes\n   --- | ---\n#tag | Plain"
 	for _, tc := range []struct{ name, before, want string }{
 		{"prose", indexTableHead + "\nNotes", indexTableHead + row + "\n\nNotes"},
 		{"aligned", link + "\n\n" + other, link + "\n" + row + "\n\n" + other},
@@ -521,6 +523,10 @@ func TestUpdateIndexPreservesTableAndLineEndings(t *testing.T) {
 		{"blank lines", indexTableHead + "\n\n", indexTableHead + row + "\n\n\n"},
 		{"example", example, example + "\n" + indexTableHead + row + "\n"},
 		{"comment", hidden + link, hidden + link + "\n" + row},
+		{"indented code", indented + link, indented + link + "\n" + row},
+		{"heading", lead + "\n## Old | New", lead + "\n" + row + "\n## Old | New"},
+		{"quote", link + "\n> A | B", link + "\n" + row + "\n> A | B"},
+		{"list", link + "\n1. A | B", link + "\n" + row + "\n1. A | B"},
 	} {
 		for name, eol := range map[string]string{"LF": "\n", "CRLF": "\r\n"} {
 			t.Run(tc.name+"/"+name, func(t *testing.T) {

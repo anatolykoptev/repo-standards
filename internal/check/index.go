@@ -517,8 +517,11 @@ func IndexTargets(files []string) []IndexTarget {
 }
 
 var (
-	indexHeaderRE  = regexp.MustCompile(`(?i)^ {0,3}\|?[ \t]*(document|link)[ \t]*\|[ \t]*[^|\s][^|]*\|?\s*$`)
-	indexDividerRE = regexp.MustCompile(`^ {0,3}\|?[ \t]*:?-+:?[ \t]*\|[ \t]*:?-+:?[ \t]*\|?\s*$`)
+	indexHeaderRE  = regexp.MustCompile(`(?i)^ {0,3}(\|[ \t]*)?(document|link)[ \t]*\|[ \t]*[^|\s][^|]*\|?\s*$`)
+	indexDividerRE = regexp.MustCompile(`^ {0,3}(\|[ \t]*)?:?-+:?[ \t]*\|[ \t]*:?-+:?[ \t]*\|?\s*$`)
+	// Headings, quotes, lists and indented code can follow a table
+	// without a blank line, even when they contain a pipe.
+	indexBlockRE = regexp.MustCompile(`^( {4}| {0,3}(\t|>|#{1,6}[ \t]|([-+*]|[0-9]{1,9}[.)])[ \t]))`)
 )
 
 // IndexTableEnd returns the byte offset after the last row of the first
@@ -532,7 +535,7 @@ func IndexTableEnd(md string) int {
 			continue
 		}
 		end := i + 2
-		for end < len(lines) && strings.Contains(lines[end], "|") {
+		for end < len(lines) && strings.Contains(lines[end], "|") && !indexBlockRE.MatchString(lines[end]) {
 			end++
 		}
 		offset := 0
