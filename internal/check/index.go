@@ -516,6 +516,37 @@ func IndexTargets(files []string) []IndexTarget {
 	return out
 }
 
+var (
+	indexHeaderRE  = regexp.MustCompile(`(?i)^ {0,3}(\|[ \t]*)?(document|link)[ \t]*\|[ \t]*[^|\s][^|]*\|?\s*$`)
+	indexDividerRE = regexp.MustCompile(`^ {0,3}(\|[ \t]*)?:?-+:?[ \t]*\|[ \t]*:?-+:?[ \t]*\|?\s*$`)
+	// Headings, quotes, lists and indented code can follow a table
+	// without a blank line, even when they contain a pipe.
+	indexBlockRE = regexp.MustCompile(`^( {4}| {0,3}(\t|>|#{1,6}[ \t]|([-+*]|[0-9]{1,9}[.)])[ \t]))`)
+)
+
+// IndexTableEnd returns the byte offset after the last row of the first
+// two-column Document or Link table, or -1 if one needs to be created.
+func IndexTableEnd(md string) int {
+	// stripCode preserves line numbers, so a table in a comment or a fenced
+	// example cannot attract new rows. Count bytes in the original text.
+	lines := strings.Split(stripCode(md), "\n")
+	for i := 0; i+1 < len(lines); i++ {
+		if !indexHeaderRE.MatchString(lines[i]) || !indexDividerRE.MatchString(lines[i+1]) {
+			continue
+		}
+		end := i + 2
+		for end < len(lines) && strings.Contains(lines[end], "|") && !indexBlockRE.MatchString(lines[end]) {
+			end++
+		}
+		offset := 0
+		for _, line := range strings.SplitAfter(md, "\n")[:end] {
+			offset += len(line)
+		}
+		return offset
+	}
+	return -1
+}
+
 // UnindexedTargets returns the index targets of files that the markdown of
 // docs/INDEX.md does not link — the same set the index-link check reports.
 // repo-standards index appends a row per result.

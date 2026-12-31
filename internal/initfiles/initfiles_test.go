@@ -505,6 +505,50 @@ func TestUpdateIndexAppendsMissingRows(t *testing.T) {
 	}
 }
 
+func TestUpdateIndexPreservesTableAndLineEndings(t *testing.T) {
+	const row = "| [extra](extra.md) | Extra |"
+	const other = "| A | B | C |\n|---|---|---|\n| a | b | c |"
+	const link = "Link | Description\n:--- | ---:\n[Old](old.md) | Old"
+	const example = "~~~\n" + indexTableHead + "~~~\n"
+	const unrelated = "| Date | Event |\n|---|---|\n"
+	const hidden = "<!--\n" + indexTableHead + "-->\n\n"
+	const indented = "    Link | Notes\n    --- | ---\n\n"
+	const lead = "   Link | Notes\n   --- | ---\n#tag | Plain"
+	for _, tc := range []struct{ name, before, want string }{
+		{"prose", indexTableHead + "\nNotes", indexTableHead + row + "\n\nNotes"},
+		{"aligned", link + "\n\n" + other, link + "\n" + row + "\n\n" + other},
+		{"other table", other, other + "\n\n" + indexTableHead + row},
+		{"other columns", unrelated, unrelated + "\n" + indexTableHead + row + "\n"},
+		{"no final newline", link, link + "\n" + row},
+		{"blank lines", indexTableHead + "\n\n", indexTableHead + row + "\n\n\n"},
+		{"example", example, example + "\n" + indexTableHead + row + "\n"},
+		{"comment", hidden + link, hidden + link + "\n" + row},
+		{"indented code", indented + link, indented + link + "\n" + row},
+		{"heading", lead + "\n## Old | New", lead + "\n" + row + "\n## Old | New"},
+		{"quote", link + "\n> A | B", link + "\n" + row + "\n> A | B"},
+		{"list", link + "\n1. A | B", link + "\n" + row + "\n1. A | B"},
+	} {
+		for name, eol := range map[string]string{"LF": "\n", "CRLF": "\r\n"} {
+			t.Run(tc.name+"/"+name, func(t *testing.T) {
+				root := writeRepo(t, map[string]string{
+					indexFile:       strings.ReplaceAll(tc.before, "\n", eol),
+					"docs/extra.md": "# Extra\n",
+				})
+				want := strings.ReplaceAll(tc.want, "\n", eol)
+				for range 2 {
+					if _, err := UpdateIndex(IndexOptions{Root: root}); err != nil {
+						t.Fatal(err)
+					}
+					got, err := os.ReadFile(filepath.Join(root, indexFile))
+					if err != nil || string(got) != want {
+						t.Fatalf("got %q, %v; want %q", got, err, want)
+					}
+				}
+			})
+		}
+	}
+}
+
 // R3: with no docs/INDEX.md the subcommand generates the whole index, like
 // init does.
 func TestUpdateIndexGeneratesWhenMissing(t *testing.T) {
