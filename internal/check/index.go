@@ -182,6 +182,12 @@ func stripLine(line string, inComment, laterCloser bool) (string, bool) {
 			continue
 		}
 		if strings.HasPrefix(line[i:], "<!--") {
+			// In these two empty comments the closer overlaps the opener.
+			// Consume it here so we don't search for another --> later.
+			if strings.HasPrefix(line[i:], "<!-->") || strings.HasPrefix(line[i:], "<!--->") {
+				i += strings.IndexByte(line[i:], '>') + 1
+				continue
+			}
 			wsOnly := strings.TrimSpace(line[:i]) == ""
 			switch {
 			case wsOnly && i <= 3:
