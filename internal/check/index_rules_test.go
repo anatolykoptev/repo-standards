@@ -267,6 +267,11 @@ func TestHTMLCommentsAreNotLinks(t *testing.T) {
 		name, body string
 		ok         bool
 	}{
+		{"empty comment", "<!-->\n[i](docs/INDEX.md)", true},
+		{"indented empty comment", "   <!--->\n[i](docs/INDEX.md)", true},
+		{"adjacent empty comments", "<!--><!---> [i](docs/INDEX.md)", true},
+		{"empty inline comment before a later closer", "x <!--> [i](docs/INDEX.md) <!-- note -->", true},
+		{"empty comment before a hidden link", "<!---> <!-- [i](docs/INDEX.md) -->", false},
 		{"single-line comment", "<!-- [i](docs/INDEX.md) -->", false},
 		{"multi-line comment", "<!--\nnotes\n[i](docs/INDEX.md)\n-->", false},
 		{"unclosed comment hides the rest", "<!-- open\n[i](docs/INDEX.md)", false},
