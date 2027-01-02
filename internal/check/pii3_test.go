@@ -1,6 +1,7 @@
 package check
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -305,5 +306,26 @@ func TestLargeFile(t *testing.T) {
 		if f.Check == LargeFile {
 			t.Fatalf("LFS pointer flagged: %v", f)
 		}
+	}
+}
+
+func TestLargeFileUnreadableVendored(t *testing.T) {
+	const name = "vendor/mod/generated.go"
+	root := writeRepo(t, with(goodFiles(Private), map[string]string{
+		name: strings.Repeat("x", largeFileLimit+1),
+	}))
+	p := filepath.Join(root, name)
+	if err := os.Chmod(p, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(p, 0o644) })
+	if f, err := os.Open(p); err == nil {
+		f.Close()
+		t.Skip("mode 000 does not prevent this user from reading the file")
+	}
+
+	res, err := Run(Options{Root: root, Visibility: Private})
+	if !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("expected a permission error, got %v, findings %v", err, res.Findings)
 	}
 }

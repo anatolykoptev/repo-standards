@@ -164,16 +164,20 @@ func TestPIIPublicNameManifestAnchoring(t *testing.T) {
 	}
 }
 
-// L5: large-file skips third-party trees like the personal-data scan does.
+// Only third-party text is exempt from the file size limit.
 func TestLargeFileVendored(t *testing.T) {
 	big := strings.Repeat("x", 11<<20)
+	binary := strings.Repeat("x", binaryProbe-1) + "\x00" + big
 	res := runFull(t, writeRepo(t, with(goodFiles(Public), map[string]string{
+		"pkg/vendor/lib/engine.so":  binary,
+		"web/node_modules/p/tool":   binary,
 		"vendor/mod/big.go":         big,
 		"web/node_modules/p/big.js": big,
 		"data/big.bin":              big,
 	})), Public, nil)
 	got := piiCheck(res, LargeFile)
-	if len(got) != 1 || got[0].Path != "data/big.bin" {
+	if len(got) != 3 || got[0].Path != "data/big.bin" ||
+		got[1].Path != "pkg/vendor/lib/engine.so" || got[2].Path != "web/node_modules/p/tool" {
 		t.Fatalf("got %v", res.Findings)
 	}
 }
