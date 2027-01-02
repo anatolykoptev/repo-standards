@@ -43,7 +43,9 @@ placeholder scan (an issue template is itself fill-in scaffolding).
 
 A tracked regular file larger than 10 MiB, outside `testdata/`, is almost
 always a built artefact or a data dump that does not belong in git. Git LFS
-pointer stubs are exempt; the finding names the size. Public and private.
+pointer stubs and text under `vendor/` or `node_modules/` are exempt. A NUL
+in the first 8192 bytes marks a vendored file as binary. The finding names
+the size. Public and private.
 
 ## docs/INDEX.md
 

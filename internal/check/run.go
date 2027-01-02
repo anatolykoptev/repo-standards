@@ -97,7 +97,11 @@ func Run(opts Options) (Result, error) {
 			out = append(out, checkLicense(opts.Visibility, name, data)...)
 		}
 	}
-	out = append(out, checkLargeFiles(opts.Root, files)...)
+	large, err := checkLargeFiles(opts.Root, files)
+	if err != nil {
+		return Result{}, err
+	}
+	out = append(out, large...)
 	if opts.Visibility == Public {
 		pii, err := checkPII(opts.Root, files, opts.Denylist, &res.Stats)
 		if err != nil {
